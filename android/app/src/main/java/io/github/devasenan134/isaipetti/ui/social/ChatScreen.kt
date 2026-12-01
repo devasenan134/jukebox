@@ -551,7 +551,11 @@ fun ChatScreen(conversationId: Long, nav: Nav) {
         val pins = conversation?.pins.orEmpty().filter { it.expiresAt > System.currentTimeMillis() }
         val pinnedIds = pins.map { it.message.id }.toSet()
         PinnedBar(pins, me, onJump = ::jumpTo, onUnpin = ::unpin)
-        viewing?.let { ImageViewer(it, if (it.sender.id == me) "You" else it.sender.displayName, onDismiss = { viewing = null }) }
+        // A photo or GIF opens the chat's gallery (swipe through them all); a sticker just gets bigger.
+        viewing?.let {
+            if (it.image?.isSticker == true) ImageViewer(it, if (it.sender.id == me) "You" else it.sender.displayName, onDismiss = { viewing = null })
+            else MediaGallery(it, me, onDismiss = { viewing = null }, onJump = { id -> findAndJump(id) })
+        }
         outgoing?.let { image ->
             SendPictureDialog(
                 image,

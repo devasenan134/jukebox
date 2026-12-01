@@ -15,6 +15,7 @@ import { ChatSearch, ForwardDialog, MentionList, mentionSuggestions, PinDialog, 
 import type { SocialUser } from '../api/types'
 import { GroupInfoSheet, GroupMenu } from '../social/GroupInfo'
 import { ChatInfoSheet } from '../social/ChatInfo'
+import { MediaViewer } from '../social/MediaViewer'
 import { Cover, formatDuration } from '../ui/components'
 import { Dialog, Icon, IconButton, Menu, toast, type MenuItem } from '../ui/kit'
 import { useNav } from '../ui/nav'
@@ -361,7 +362,7 @@ function Bubble({ m, conversation, first, onReply, onEdit, onChanged, onJump, on
           ) : (
             <>
               {m.song && <SongCard song={m.song} />}
-              {m.image && <ChatPicture m={m} />}
+              {m.image && <ChatPicture m={m} onJump={onJump} />}
               {m.voiceMs != null && m.voiceMs > 0 && <VoicePlayer m={m} />}
               {m.request && <RequestLine m={m} conversation={conversation} onChanged={onChanged} />}
               {m.body && <div style={{ padding: m.image ? '6px 8px 4px' : 0, marginTop: m.song ? 6 : 0 }}><WithMentions body={m.body} m={m} conversation={conversation} /></div>}
@@ -428,7 +429,8 @@ function SongCard({ song }: { song: SongRef }) {
   )
 }
 
-function ChatPicture({ m }: { m: ChatMessage }) {
+/** A picture in a bubble. A photo or GIF opens the chat's gallery (swipe through them all); a sticker just gets bigger. */
+function ChatPicture({ m, onJump }: { m: ChatMessage; onJump: (id: number) => void }) {
   const url = useFriendsServerPicture(social.imagePath(m))
   const [big, setBig] = useState(false)
   const w = Math.min(320, m.image!.width || 320)
@@ -440,10 +442,11 @@ function ChatPicture({ m }: { m: ChatMessage }) {
       ) : (
         <div className="skel" style={{ width: w, maxWidth: '100%', aspectRatio: `${w} / ${h}`, borderRadius: 14 }} />
       )}
-      {big && url && (
+      {big && m.image!.kind !== 'sticker' && <MediaViewer start={m} onJump={onJump} onClose={() => setBig(false)} />}
+      {big && url && m.image!.kind === 'sticker' && (
         <div className="scrim center" onClick={() => setBig(false)} style={{ flexDirection: 'column', gap: 12 }}>
           <img src={url} alt="" style={{ maxWidth: '92vw', maxHeight: '80vh', borderRadius: 8 }} />
-          <a className="btn tonal" href={url} download={`jukebox-${m.id}.${m.image!.kind === 'gif' ? 'gif' : 'jpg'}`} onClick={(e) => e.stopPropagation()}>
+          <a className="btn tonal" href={url} download={`jukebox-${m.id}.jpg`} onClick={(e) => e.stopPropagation()}>
             <Icon name="download" size={18} />Save
           </a>
         </div>
