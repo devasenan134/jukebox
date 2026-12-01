@@ -8,6 +8,17 @@ Notes are grouped into **New**, **Improved**, **Fixed** and **Server**. Plans ar
 
 ---
 
+## Swipe Through Photos (2.11.0)
+
+### New
+- **A chat's photos open in a gallery, like WhatsApp's.** Tap a photo or GIF, in the chat or under **Media, links and songs**, and it opens full screen with all of the chat's pictures beside it. Swipe to the next or previous one (oldest on the left); on the website and the Mac app the arrow keys and on-screen arrows work too.
+- **Zoom in.** Pinch, double-tap or scroll to zoom, and drag to look around.
+- **Swipe down to close,** or tap to hide the bars and see just the picture.
+- **Who sent it, when, and "3 of 12"** at the top, with **Show in chat**, **Forward** and **Save**. The caption and a strip of thumbnails are at the bottom; tap a thumbnail to go to it.
+
+### Improved
+- **Media, links and songs is sorted by month:** This week, This month, then the month (and the year, for other years), like WhatsApp.
+
 ## What's Been Shared (2.10.0)
 
 ### New
