@@ -8,6 +8,20 @@ Notes are grouped into **New**, **Improved**, **Fixed** and **Server**. Plans ar
 
 ---
 
+## What's Been Shared (2.10.0)
+
+### New
+- **Tap a chat's name to see what's been shared in it,** like WhatsApp's "Media, links and docs". In a chat with a friend it opens their info (picture, @username, online, what they're listening to); in a group, the members sheet. Under **Media, links and songs** are the newest pictures, and tapping it opens tabs of **Media** (photos and GIFs), **Links** (every web address, with its site), **Songs** (tap to play) and **Voice** messages. Each one has **Show in chat**, which goes to the message. Same on the phone, the website and the Mac app.
+
+### Fixed
+- **Requests from playlists ask for the right song.** A missing song is no longer requested as another film's song of the same name, or another language's dub ("Daddy Mummy" from Villu isn't the Telugu "Mummy Daddy"); a song asked for again after its request was taken back is requested again.
+- **Request search uses JioSaavn,** the library's own names, so a requested song arrives under the same name as the rest of the library and isn't filed twice. A film in another language says so ("Jailer (Telugu)").
+- **A song's other versions stay apart.** A solo, a repeat or an "Area Version" was sometimes merged into the song by its sound and played instead of it; the 37 merged like this were parted.
+
+### Server
+- `GET /conversations/{id}/shared?kind=media|links|songs|voice` lists what's been shared in a chat, newest first, 60 at a time (`before` for more); only what you can see, not deleted messages.
+- Song names are cleaned one way on the server and in fulfil.py, and duplicate JioSaavn and masstamilan copies in the library were cleaned up.
+
 ## A Shorter Sound Card (2.9.1)
 
 ### Improved
