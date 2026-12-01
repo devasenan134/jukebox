@@ -4,6 +4,7 @@ import { isClip } from '../api/types'
 import { social } from '../api/social'
 import { Avatar, useFriendsServerPicture } from './avatars'
 import { playShared } from './ChatMedia'
+import { MediaViewer } from './MediaViewer'
 import { VoicePlayer } from './Voice'
 import { me, useSocial } from './social'
 import { dmPartner, shortTime } from '../screens/FriendsScreen'
@@ -96,7 +97,6 @@ export function SharedView({ conversation, onJump, onBack }: { conversation: Con
       .catch(() => setMore(false))
       .finally(() => { loading.current = false })
   }
-  const jump = (id: number) => { setViewing(null); onJump(id) }
   const myId = me()?.id
   const who = (m: ChatMessage) => `${m.sender.id === myId ? 'You' : m.sender.displayName} · ${shortTime(m.createdAt)}`
   const empty = { media: 'No photos or GIFs yet', links: 'No links yet', songs: 'No songs shared yet', voice: 'No voice messages yet' }[tab]
@@ -115,14 +115,15 @@ export function SharedView({ conversation, onJump, onBack }: { conversation: Con
       {failed ? <Hint>Couldn't load this right now</Hint>
         : items == null ? <Hint>Loading…</Hint>
           : items.length === 0 ? <Hint>{empty}</Hint>
-            : tab === 'media' ? (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 4, padding: '4px 16px 16px' }}>
-                {items.map((m) => <Thumb key={m.id} m={m} onClick={() => setViewing(m)} />)}
-              </div>
-            ) : (
-              <div style={{ paddingBottom: 12 }}>
-                {items.flatMap((m) => {
-                  const find = <IconButton icon="chat" label="Show in chat" onClick={(e) => { e.stopPropagation(); jump(m.id) }} />
+            : byMonth(items).map(([month, group]) => (
+              <section key={month}>
+                <div className="label-large muted" style={{ padding: '12px 16px 6px' }}>{month}</div>
+                {tab === 'media' ? (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 4, padding: '0 16px 4px' }}>
+                    {group.map((m) => <Thumb key={m.id} m={m} onClick={() => setViewing(m)} />)}
+                  </div>
+                ) : group.flatMap((m) => {
+                  const find = <IconButton icon="chat" label="Show in chat" onClick={(e) => { e.stopPropagation(); onJump(m.id) }} />
                   if (tab === 'links') {
                     return linksIn(m.body).map((url, i) => (
                       <div key={`${m.id}-${i}`} className="list-row" style={{ cursor: 'default', paddingRight: 8 }}>
@@ -166,10 +167,11 @@ export function SharedView({ conversation, onJump, onBack }: { conversation: Con
                     </div>
                   )]
                 })}
-              </div>
-            )}
+              </section>
+            ))}
+      <div style={{ height: 12 }} />
       {more && items && <Sentinel onSeen={loadMore} />}
-      {viewing && <PictureViewer m={viewing} caption={who(viewing)} onJump={() => jump(viewing.id)} onClose={() => setViewing(null)} />}
+      {viewing && items && <MediaViewer start={viewing} seed={items} seedMore={more} onJump={onJump} onClose={() => setViewing(null)} />}
     </div>
   )
 }
@@ -183,23 +185,18 @@ function Thumb({ m, onClick }: { m: ChatMessage; onClick?: () => void }) {
     : <div className="skel" style={style} />
 }
 
-/** A picture full size, with Save and Show in chat. */
-function PictureViewer({ m, caption, onJump, onClose }: { m: ChatMessage; caption: string; onJump: () => void; onClose: () => void }) {
-  const url = useFriendsServerPicture(social.imagePath(m))
-  return (
-    <div className="scrim center" onClick={(e) => { e.stopPropagation(); onClose() }} style={{ flexDirection: 'column', gap: 12, zIndex: 60 }}>
-      {url ? <img src={url} alt="" style={{ maxWidth: '92vw', maxHeight: '72vh', borderRadius: 8 }} /> : <div className="skel" style={{ width: 240, height: 240, borderRadius: 8 }} />}
-      <div className="body-medium" style={{ color: '#fff', textAlign: 'center' }}>{m.body ? `${m.body} · ` : ''}{caption}</div>
-      <div style={{ display: 'flex', gap: 8 }} onClick={(e) => e.stopPropagation()}>
-        <button className="btn tonal" onClick={onJump}><Icon name="chat" size={18} />Show in chat</button>
-        {url && (
-          <a className="btn tonal" href={url} download={`jukebox-${m.id}.${m.image?.kind === 'gif' ? 'gif' : 'jpg'}`}>
-            <Icon name="download" size={18} />Save
-          </a>
-        )}
-      </div>
-    </div>
-  )
+/** Items under headings like WhatsApp's: "This week", "This month", then "October" (and "October 2025" from other years). */
+function byMonth(items: ChatMessage[]): [string, ChatMessage[]][] {
+  const now = new Date()
+  const groups = new Map<string, ChatMessage[]>()
+  for (const m of items) {
+    const d = new Date(m.createdAt)
+    const label = Date.now() - m.createdAt < 7 * 86_400_000 ? 'This week'
+      : d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() ? 'This month'
+        : d.toLocaleDateString('en-GB', d.getFullYear() === now.getFullYear() ? { month: 'long' } : { month: 'long', year: 'numeric' })
+    groups.set(label, [...(groups.get(label) ?? []), m])
+  }
+  return [...groups]
 }
 
 /** Calls onSeen when it scrolls into view (the end of a list that has more). */

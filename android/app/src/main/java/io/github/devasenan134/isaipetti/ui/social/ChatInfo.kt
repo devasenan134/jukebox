@@ -155,7 +155,7 @@ fun SharedSheet(conversation: Conversation, me: Long?, onJump: (Long) -> Unit, o
     fun who(m: ChatMessage) = (if (m.sender.id == me) "You" else m.sender.displayName) + " · " + chatTime(m.createdAt)
     fun jump(id: Long) { viewing = null; onJump(id) }
 
-    viewing?.let { m -> ImageViewer(m, if (m.sender.id == me) "You" else m.sender.displayName, onDismiss = { viewing = null }, onShowInChat = { jump(m.id) }) }
+    viewing?.let { m -> MediaGallery(m, me, onDismiss = { viewing = null }, seed = items, seedMore = more, onJump = { jump(it) }) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(0.9f)) {
             Text("Media, links and songs", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 16.dp))
@@ -181,37 +181,43 @@ fun SharedSheet(conversation: Conversation, me: Long?, onJump: (Long) -> Unit, o
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    items(list, key = { it.id }) { m ->
-                        ChatPicture(m, Modifier.aspectRatio(1f).clip(RoundedCornerShape(6.dp)).clickable { viewing = m })
+                    byMonth(list).forEach { (month, group) ->
+                        item(key = "h-$month", span = { GridItemSpan(maxLineSpan) }) { MonthHeading(month, Modifier.padding(top = 8.dp)) }
+                        items(group, key = { it.id }) { m ->
+                            ChatPicture(m, Modifier.aspectRatio(1f).clip(RoundedCornerShape(6.dp)).clickable { viewing = m })
+                        }
                     }
                     if (more) item(span = { GridItemSpan(maxLineSpan) }) { LaunchedEffect(last) { loadMore() } }
                 }
                 else -> LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
                     // A message can have more than one link: each gets a row.
-                    val rows = if (tab == "links") list.flatMap { m -> linksIn(m.body).mapIndexed { i, url -> Triple(m, url, "${m.id}-$i") } }
-                    else list.map { Triple(it, null, "${it.id}") }
-                    items(rows, key = { it.third }) { (m, url) ->
-                        Row(
-                            Modifier.fillMaxWidth()
-                                .then(if (url != null) Modifier.clickable { runCatching { uri.openUri(url) } } else Modifier)
-                                .padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                when {
-                                    url != null -> LinkLine(url)
-                                    m.song != null -> SongCard(m.song)
-                                    m.voiceMs != null -> VoiceMessage(m, voicePlayer)
+                    byMonth(list).forEach { (month, group) ->
+                        item(key = "h-$month") { MonthHeading(month, Modifier.padding(start = 16.dp, top = 8.dp)) }
+                        val rows = if (tab == "links") group.flatMap { m -> linksIn(m.body).mapIndexed { i, url -> Triple(m, url, "${m.id}-$i") } }
+                        else group.map { Triple(it, null, "${it.id}") }
+                        items(rows, key = { it.third }) { (m, url) ->
+                            Row(
+                                Modifier.fillMaxWidth()
+                                    .then(if (url != null) Modifier.clickable { runCatching { uri.openUri(url) } } else Modifier)
+                                    .padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    when {
+                                        url != null -> LinkLine(url)
+                                        m.song != null -> SongCard(m.song)
+                                        m.voiceMs != null -> VoiceMessage(m, voicePlayer)
+                                    }
+                                    Text(
+                                        who(m),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        modifier = Modifier.padding(top = 2.dp, start = if (url != null) 56.dp else 0.dp),
+                                    )
                                 }
-                                Text(
-                                    who(m),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    modifier = Modifier.padding(top = 2.dp, start = if (url != null) 56.dp else 0.dp),
-                                )
+                                IconButton(onClick = { jump(m.id) }) { Icon(painterResource(R.drawable.ic_chat), contentDescription = "Show in chat") }
                             }
-                            IconButton(onClick = { jump(m.id) }) { Icon(painterResource(R.drawable.ic_chat), contentDescription = "Show in chat") }
                         }
                     }
                     if (more) item { LaunchedEffect(last) { loadMore() } }
@@ -219,6 +225,31 @@ fun SharedSheet(conversation: Conversation, me: Long?, onJump: (Long) -> Unit, o
             }
         }
     }
+}
+
+/** Items under headings like WhatsApp's: "This week", "This month", then "October" (and "October 2025" from other years), newest first. */
+private fun byMonth(items: List<ChatMessage>): List<Pair<String, List<ChatMessage>>> {
+    val zone = java.time.ZoneId.systemDefault()
+    val today = java.time.LocalDate.now(zone)
+    return items.groupBy { m ->
+        val day = java.time.Instant.ofEpochMilli(m.createdAt).atZone(zone).toLocalDate()
+        when {
+            day.isAfter(today.minusDays(7)) -> "This week"
+            day.year == today.year && day.month == today.month -> "This month"
+            day.year == today.year -> day.format(java.time.format.DateTimeFormatter.ofPattern("LLLL"))
+            else -> day.format(java.time.format.DateTimeFormatter.ofPattern("LLLL yyyy"))
+        }
+    }.toList()
+}
+
+@Composable
+private fun MonthHeading(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier.padding(bottom = 6.dp),
+    )
 }
 
 /** A link's site in bold and the whole address under it. */

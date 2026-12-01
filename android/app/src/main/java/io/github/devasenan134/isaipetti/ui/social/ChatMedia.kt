@@ -198,7 +198,7 @@ fun ImageViewer(message: ChatMessage, title: String, onDismiss: () -> Unit, onSh
 }
 
 /** Puts a picture in the phone's Pictures/Isaipetti folder (Android 10 and newer need no permission for that). */
-private suspend fun saveToPhone(context: Context, file: Pair<ByteArray, String>, name: String) = withContext(Dispatchers.IO) {
+internal suspend fun saveToPhone(context: Context, file: Pair<ByteArray, String>, name: String) = withContext(Dispatchers.IO) {
     if (Build.VERSION.SDK_INT < 29) throw IllegalStateException("Saving pictures needs Android 10 or newer")
     val (bytes, mime) = file
     val values = ContentValues().apply {
