@@ -265,6 +265,10 @@ class SocialApi(
     /** Messages of a chat whose text or shared song matches [query], newest first. */
     suspend fun search(conversationId: Long, query: String): List<ChatMessage> = get("/conversations/$conversationId/search?q=${enc(query)}")
 
+    /** What's been shared in a chat ([kind] "media", "links", "songs" or "voice"), newest first, before message [before]. */
+    suspend fun shared(conversationId: Long, kind: String, before: Long? = null): List<ChatMessage> =
+        get("/conversations/$conversationId/shared?kind=$kind" + (before?.let { "&before=$it" } ?: ""))
+
     /** Where a message's picture is (needs the Authorization header from [authHeader]). */
     fun imageUrl(message: ChatMessage): String? = baseUrl()?.let { "$it/conversations/${message.conversationId}/messages/${message.id}/image" }
 

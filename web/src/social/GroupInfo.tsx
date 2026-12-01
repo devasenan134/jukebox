@@ -3,6 +3,7 @@ import type { Conversation } from '../api/socialTypes'
 import type { SocialUser } from '../api/types'
 import { social } from '../api/social'
 import { Avatar } from './avatars'
+import { SharedRow, SharedView } from './ChatInfo'
 import { useListen } from './listen'
 import { deleteForEveryone, leaveGroup, me, refreshConversationsSoon, useSocial } from './social'
 import { Checkbox, Dialog, Icon, IconButton, Menu, NameDialog, Sheet, toast } from '../ui/kit'
@@ -23,8 +24,8 @@ async function change(what: () => Promise<unknown>, done: string, failed = "Coul
   }
 }
 
-/** The members sheet: opened from the chat's name, or ⋮ › Members. */
-export function GroupInfoSheet({ conversation, onClose }: { conversation: Conversation; onClose: () => void }) {
+/** The members sheet: opened from the chat's name, or ⋮ › Members. It also has what's been shared (onJump finds one in the chat). */
+export function GroupInfoSheet({ conversation, onJump, onClose }: { conversation: Conversation; onJump: (id: number) => void; onClose: () => void }) {
   const myId = me()?.id
   const isOwner = conversation.createdBy === myId
   const listeners = useListen((s) => s.sessions[conversation.id]) ?? conversation.listeners ?? []
@@ -33,6 +34,7 @@ export function GroupInfoSheet({ conversation, onClose }: { conversation: Conver
   const [renaming, setRenaming] = useState(false)
   const [adding, setAdding] = useState(false)
   const [removing, setRemoving] = useState<SocialUser | null>(null)
+  const [shared, setShared] = useState(false)
   useEffect(() => {
     social.onlineMembers(conversation.id).then(setOnline).catch(() => {})
   }, [conversation.id])
@@ -41,6 +43,9 @@ export function GroupInfoSheet({ conversation, onClose }: { conversation: Conver
   const onlineNow = conversation.members.filter((m) => !listeners.includes(m.id) && (online.includes(m.id) || m.id === myId))
   const offline = conversation.members.filter((m) => !inJam.includes(m) && !onlineNow.includes(m))
 
+  if (shared) {
+    return <Sheet onClose={onClose}><SharedView conversation={conversation} onJump={onJump} onBack={() => setShared(false)} /></Sheet>
+  }
   return (
     <Sheet onClose={onClose}>
       <div style={{ padding: '0 16px 8px' }}>
@@ -50,6 +55,7 @@ export function GroupInfoSheet({ conversation, onClose }: { conversation: Conver
         </div>
         <div className="body-medium muted">Group · {conversation.members.length} members</div>
       </div>
+      <SharedRow conversationId={conversation.id} onOpen={() => setShared(true)} />
       {isOwner && (
         <div className="list-row" onClick={() => setAdding(true)} style={{ padding: '10px 16px' }}>
           <span style={{ width: 40, height: 40, borderRadius: '50%', background: 'var(--primary-container)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>

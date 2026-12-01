@@ -571,6 +571,30 @@ class Chat(
         }
     }
 
+    /**
+     * What's been shared in a chat, for its info page, newest first, [limit] at a time before [before]:
+     * "media" (photos and GIFs, not stickers), "links" (messages with a web address), "songs" (not song
+     * requests) or "voice". Only what you can see, not deleted ones.
+     */
+    suspend fun shared(userId: Long, conversationId: Long, kind: String, before: Long?, limit: Int): List<MessageDto> {
+        val where = when (kind) {
+            "media" -> "m.image_kind IN ('photo', 'gif')"
+            "links" -> "(m.body LIKE '%http://%' OR m.body LIKE '%https://%' OR m.body LIKE '%www.%')"
+            "songs" -> "m.song_json IS NOT NULL AND m.request IS NULL"
+            "voice" -> "m.voice_ms IS NOT NULL"
+            else -> throw ApiError(HttpStatusCode.BadRequest, "Pick media, links, songs or voice")
+        }
+        return db.tx {
+            requireMember(conversationId, userId)
+            val cleared = clearedId(conversationId, userId)
+            query(
+                """$MESSAGE_SELECT WHERE m.conversation_id = ? AND m.id > ? AND m.id < ? AND m.system = 0 AND m.deleted_at IS NULL
+                   AND $where ORDER BY m.id DESC LIMIT ?""",
+                conversationId, cleared, before ?: Long.MAX_VALUE, limit.coerceIn(1, 100),
+            ) { it.toMessage().seenAfter(cleared) }
+        }
+    }
+
     /** Removes the pictures and recordings of chats that no longer exist (deleted, or from before a restore). */
     suspend fun sweepImages() {
         val existing = db.tx { query("SELECT id FROM conversations") { it.getLong(1) }.toSet() }

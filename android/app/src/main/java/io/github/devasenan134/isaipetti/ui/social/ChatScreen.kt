@@ -447,13 +447,24 @@ fun ChatScreen(conversationId: Long, nav: Nav) {
     if (showQueue) QueueSheet(onDismiss = { showQueue = false })
     // A group's members: who's in the jam, online, offline (and adding/removing for its owner).
     var showMembers by remember { mutableStateOf(false) }
-    if (showMembers && conversation?.isGroup == true) GroupInfoSheet(conversation, onDismiss = { showMembers = false })
+    // The chat's info (a DM's person, a group's members) and, from there, everything shared in it.
+    var showInfo by remember { mutableStateOf(false) }
+    var showShared by remember { mutableStateOf(false) }
+    val openShared = { showMembers = false; showInfo = false; showShared = true }
+    val openInfo = { if (conversation?.isGroup == true) { showMembers = true } else { showInfo = true } }
+    if (showMembers && conversation?.isGroup == true) GroupInfoSheet(conversation, onOpenShared = openShared, onDismiss = { showMembers = false })
+    if (showInfo && conversation != null && !conversation.isGroup) {
+        ChatInfoSheet(conversation, me, otherFriend, onOpenShared = openShared, onDismiss = { showInfo = false })
+    }
+    if (showShared && conversation != null) {
+        SharedSheet(conversation, me, onJump = { id -> showShared = false; searching = false; findAndJump(id) }, onDismiss = { showShared = false })
+    }
     Column(Modifier.imePadding()) {
         ScreenHeader(
             conversation?.title(me) ?: "Chat",
             onBack = nav.back,
             note = jamNote,
-            onTitleClick = if (conversation?.isGroup == true) ({ showMembers = true }) else null,
+            onTitleClick = if (conversation != null) openInfo else null,
         ) {
             IconButton(onClick = { searching = !searching }) { Icon(Icons.Filled.Search, contentDescription = "Search this chat") }
             // The jam's queue: everyone in it can look, the host can also move and remove songs.
@@ -531,9 +542,9 @@ fun ChatScreen(conversationId: Long, nav: Nav) {
                 color = if (typingText != null || otherFriend?.nowPlaying != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                // In a group this line lists the members, so tapping it opens them too.
+                // Tapping it opens the chat's info too, like the name.
                 modifier = Modifier.padding(start = 60.dp, end = 16.dp, bottom = 4.dp)
-                    .then(if (conversation?.isGroup == true) Modifier.clickable { showMembers = true } else Modifier),
+                    .then(if (conversation != null) Modifier.clickable(onClick = openInfo) else Modifier),
             )
         }
         // Pins that haven't run out (the server drops them too, but the chat may have been open a while).
