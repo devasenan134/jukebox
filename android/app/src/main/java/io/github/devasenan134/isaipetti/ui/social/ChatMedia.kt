@@ -135,10 +135,10 @@ fun Modifier.chatPictureSize(message: ChatMessage): Modifier {
 
 /**
  * A photo or GIF over everything else, on black: pinch to zoom, drag to look around, double-tap to
- * zoom in or out. It can be saved to the phone's Pictures.
+ * zoom in or out. It can be saved to the phone's Pictures, and (from a chat's shared media) found in the chat.
  */
 @Composable
-fun ImageViewer(message: ChatMessage, title: String, onDismiss: () -> Unit) {
+fun ImageViewer(message: ChatMessage, title: String, onDismiss: () -> Unit, onShowInChat: (() -> Unit)? = null) {
     val context = LocalContext.current
     val api = LocalApp.current.social.api
     val scope = rememberCoroutineScope()
@@ -172,6 +172,7 @@ fun ImageViewer(message: ChatMessage, title: String, onDismiss: () -> Unit) {
                     Text(title, color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(chatTime(message.createdAt), color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.bodySmall)
                 }
+                if (onShowInChat != null) TextButton(onClick = onShowInChat) { Text("Show in chat", color = Color.White) }
                 TextButton(onClick = {
                     scope.launch {
                         val saved = runCatching { saveToPhone(context, api.downloadImage(message), "isaipetti-${message.id}") }

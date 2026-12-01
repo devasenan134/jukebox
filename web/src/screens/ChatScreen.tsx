@@ -2,19 +2,19 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import type { ChatMessage, Conversation } from '../api/socialTypes'
 import type { SongRef } from '../api/types'
-import { isClip, refToSong } from '../api/types'
+import { isClip } from '../api/types'
 import { social } from '../api/social'
-import * as player from '../player/player'
 import { Avatar, GroupAvatar, useFriendsServerPicture } from '../social/avatars'
 import { useListen } from '../social/listen'
 import { deleteConversation, markRead, me, onMessage, onRemoved, refresh, refreshConversationsSoon, sendTyping, setOpenConversation, useSocial } from '../social/social'
-import { PicturePreview, sendPicture, ShareMusicSheet } from '../social/ChatMedia'
+import { PicturePreview, playShared, sendPicture, ShareMusicSheet } from '../social/ChatMedia'
 import { QueueSheet } from '../player/QueuePanel'
 import { RecordingBar, useVoiceRecorder, VoicePlayer } from '../social/Voice'
 import { EditQuickReactions, EmojiPicker, myReaction, ReactionRow, WhoReacted } from '../social/Reactions'
 import { ChatSearch, ForwardDialog, MentionList, mentionSuggestions, PinDialog, PinnedBar, quoteText, WithMentions } from '../social/ChatTools'
 import type { SocialUser } from '../api/types'
 import { GroupInfoSheet, GroupMenu } from '../social/GroupInfo'
+import { ChatInfoSheet } from '../social/ChatInfo'
 import { Cover, formatDuration } from '../ui/components'
 import { Dialog, Icon, IconButton, Menu, toast, type MenuItem } from '../ui/kit'
 import { useNav } from '../ui/nav'
@@ -35,6 +35,7 @@ export function ChatScreen() {
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null)
   const [editing, setEditing] = useState<ChatMessage | null>(null)
   const [members, setMembers] = useState(false)
+  const [info, setInfo] = useState(false)
   const [searching, setSearching] = useState(false)
   const [forwarding, setForwarding] = useState<ChatMessage | null>(null)
   const [pinning, setPinning] = useState<ChatMessage | null>(null)
@@ -98,6 +99,8 @@ export function ChatScreen() {
   /** Goes to a message (a pin, a reply's quote, a search result), loading earlier pages until it's there. */
   const jumpTo = async (target: number) => {
     setSearching(false)
+    setInfo(false)
+    setMembers(false)
     stick.current = false
     for (let guard = 0; guard < 40 && !latest.current.some((m) => m.id === target); guard++) {
       const first = latest.current[0]
@@ -147,21 +150,26 @@ export function ChatScreen() {
     <div className="chat" style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
       <div className="screen-header with-back" style={{ gap: 10, flexShrink: 0 }}>
         <IconButton icon="arrow_back" label="Back" onClick={nav.back} />
-        {partner ? <Avatar name={partner.displayName} userKey={partner.username} user={partner} online={online} size={40} /> : <GroupAvatar groupKey={String(conversation.id)} conversation={conversation} size={40} />}
+        {/* The name and picture open the chat's info: who it's with (or the members), and what's been shared. */}
         <div
-          style={{ flex: 1, minWidth: 0, cursor: partner ? 'default' : 'pointer' }}
-          onClick={() => !partner && setMembers(true)}
-          title={partner ? undefined : 'Members'}
+          style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}
+          onClick={() => (partner ? setInfo(true) : setMembers(true))}
+          title={partner ? 'Contact info' : 'Group info'}
+          data-testid="chat-header"
         >
-          <div className="title-medium ellipsis" data-testid="chat-title">{chatTitle(conversation)}</div>
-          <div className={`body-small ellipsis ${typers.length ? 'primary-text' : 'muted'}`}>{subtitle}</div>
+          {partner ? <Avatar name={partner.displayName} userKey={partner.username} user={partner} online={online} size={40} /> : <GroupAvatar groupKey={String(conversation.id)} conversation={conversation} size={40} />}
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div className="title-medium ellipsis" data-testid="chat-title">{chatTitle(conversation)}</div>
+            <div className={`body-small ellipsis ${typers.length ? 'primary-text' : 'muted'}`}>{subtitle}</div>
+          </div>
         </div>
         <IconButton icon="search" label="Search this chat" onClick={() => setSearching(true)} />
         <JamQueueButton conversationId={id} />
         <JamButton conversation={conversation} />
         {!partner && <GroupMenu conversation={conversation} onShowMembers={() => setMembers(true)} onGone={nav.back} />}
       </div>
-      {members && <GroupInfoSheet conversation={conversation} onClose={() => setMembers(false)} />}
+      {members && <GroupInfoSheet conversation={conversation} onJump={(m) => void jumpTo(m)} onClose={() => setMembers(false)} />}
+      {info && <ChatInfoSheet conversation={conversation} onJump={(m) => void jumpTo(m)} onClose={() => setInfo(false)} />}
       <PinnedBar pins={(conversation.pins ?? []).filter((p) => p.expiresAt > Date.now())} onJump={(m) => void jumpTo(m)} onUnpin={(m) => void unpin(m)} />
       {searching && <ChatSearch conversationId={id} onPick={(m) => void jumpTo(m)} onClose={() => setSearching(false)} />}
       <div
@@ -402,11 +410,6 @@ function Bubble({ m, conversation, first, onReply, onEdit, onChanged, onJump, on
       {reacting === 'who' && <WhoReacted m={m} conversation={conversation} onClose={() => setReacting(null)} onRemoveMine={() => social.react(m.conversationId, m.id, null).then(onChanged).catch(() => toast("Couldn't change it"))} />}
     </div>
   )
-}
-
-function playShared(song: SongRef) {
-  if (isClip(song)) player.playClip(song)
-  else player.play([refToSong(song)], 0, false, 'chat')
 }
 
 function SongCard({ song }: { song: SongRef }) {

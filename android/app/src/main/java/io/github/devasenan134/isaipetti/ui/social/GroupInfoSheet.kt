@@ -49,11 +49,12 @@ import kotlinx.coroutines.launch
 
 /**
  * A group's members, sorted into who's in the jam, who's online and who's offline. The group's
- * owner can also rename the group, add friends and remove people here.
+ * owner can also rename the group, add friends and remove people here. Above them is what's been
+ * shared in the group ([onOpenShared] opens it all).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun GroupInfoSheet(conversation: Conversation, onDismiss: () -> Unit) {
+fun GroupInfoSheet(conversation: Conversation, onOpenShared: () -> Unit, onDismiss: () -> Unit) {
     val social = LocalApp.current.social
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -119,6 +120,7 @@ fun GroupInfoSheet(conversation: Conversation, onDismiss: () -> Unit) {
                     )
                 }
             }
+            item { SharedRow(conversation.id, onOpenShared) }
             if (isOwner) {
                 item {
                     Row(

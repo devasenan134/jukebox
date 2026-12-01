@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import type { ChatMessage } from '../api/socialTypes'
 import type { SongRef } from '../api/types'
-import { songToRef } from '../api/types'
+import { isClip, refToSong, songToRef } from '../api/types'
 import { social } from '../api/social'
-import { currentItem, usePlayer } from '../player/player'
+import { currentItem, play, playClip, usePlayer } from '../player/player'
 import { useRecentSongs } from '../state/history'
 import { ClipOptions } from './ClipPicker'
 import { Cover } from '../ui/components'
@@ -120,4 +120,10 @@ export function ShareMusicSheet({ conversationId, replyTo, onSent, onClose }: {
       )}
     </Sheet>
   )
+}
+
+/** Plays a song shared in a chat: a clip plays just its part. */
+export function playShared(song: SongRef) {
+  if (isClip(song)) playClip(song)
+  else play([refToSong(song)], 0, false, 'chat')
 }

@@ -624,6 +624,11 @@ fun Application.jukeboxServer(
                 get("/{id}/search") {
                     call.respond(chat.search(call.me().id, call.longParam("id"), call.request.queryParameters["q"].orEmpty()))
                 }
+                // What's been shared in a chat (its info page): ?kind=media|links|songs|voice, newest first, paged with before.
+                get("/{id}/shared") {
+                    val q = call.request.queryParameters
+                    call.respond(chat.shared(call.me().id, call.longParam("id"), q["kind"].orEmpty(), q["before"]?.toLongOrNull(), q["limit"]?.toIntOrNull() ?: 60))
+                }
                 get("/{id}/messages/{messageId}/image") {
                     val file = chat.image(call.me().id, call.longParam("id"), call.longParam("messageId"))
                         ?: throw ApiError(HttpStatusCode.NotFound, "No picture")

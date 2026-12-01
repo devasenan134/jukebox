@@ -4,7 +4,7 @@ import type {
 } from './types'
 import type {
   AddFriendResponse, AdminAccess, BugReport, ChatMessage, Conversation, Friend, FriendRequests, Invite,
-  ListeningStats, PushConfig, ResumePoint, SoundProfile,
+  ListeningStats, PushConfig, ResumePoint, SharedKind, SoundProfile,
 } from './socialTypes'
 import type { ActivityItem } from '../state/history'
 import type { Album } from './types'
@@ -230,6 +230,9 @@ export const social = {
     post<ChatMessage[]>(`/conversations/${conversationId}/messages/${messageId}/forward`, { conversationIds: to }),
   /** Messages of a chat whose text or shared song matches query, newest first. */
   searchChat: (conversationId: number, q: string) => get<ChatMessage[]>(`/conversations/${conversationId}/search?q=${enc(q)}`),
+  /** What's been shared in a chat (photos and GIFs, links, songs or voice messages), newest first, before a message. */
+  sharedInChat: (conversationId: number, kind: SharedKind, before?: number) =>
+    get<ChatMessage[]>(`/conversations/${conversationId}/shared?kind=${kind}` + (before != null ? `&before=${before}` : '')),
   editMessage: (conversationId: number, messageId: number, body: string, mentions: number[]) =>
     send<ChatMessage>('PATCH', `/conversations/${conversationId}/messages/${messageId}`, { body, mentions }),
   deleteMessage: (conversationId: number, messageId: number) =>

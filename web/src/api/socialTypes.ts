@@ -83,6 +83,9 @@ export interface ChatMessage {
   mentions?: number[]
 }
 
+/** What a chat's info page lists as shared in it (GET /conversations/{id}/shared). */
+export type SharedKind = 'media' | 'links' | 'songs' | 'voice'
+
 /** A message pinned to the top of a chat until expiresAt. */
 export interface Pin {
   message: ReplyQuote

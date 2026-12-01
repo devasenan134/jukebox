@@ -781,6 +781,26 @@ class FlowTest {
         assertEquals(emptyList(), search("%x"))
         assertEquals(HttpStatusCode.NotFound, client.get("/conversations/${group.id}/search?q=meet") { bearerAuth(carol.sessionToken) }.status)
 
+        // What's been shared, for the chat's info page: photos and GIFs (not stickers), links, songs, voice; newest first.
+        val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte()) + ByteArray(100)
+        suspend fun picture(kind: String) = client.post("/conversations/${group.id}/images?kind=$kind&width=10&height=10") {
+            bearerAuth(alice.sessionToken); contentType(ContentType.Application.OctetStream); setBody(jpeg)
+        }.body<MessageDto>()
+        val photos = listOf(picture("photo"), picture("photo"))
+        picture("sticker")
+        val link = client.postJson(messages, SendMessageRequest("lyrics: https://example.com/ilaya-nila"), bob.sessionToken).body<MessageDto>()
+        val gone = client.postJson(messages, SendMessageRequest("www.example.org"), bob.sessionToken).body<MessageDto>()
+        client.delete("$messages/${gone.id}") { bearerAuth(bob.sessionToken) }
+        suspend fun sharedIds(kind: String, extra: String = "") = client.getJson<List<MessageDto>>("/conversations/${group.id}/shared?kind=$kind$extra", bob).map { it.id }
+        assertEquals(photos.map { it.id }.reversed(), sharedIds("media"))
+        assertEquals(listOf(photos[0].id), sharedIds("media", "&before=${photos[1].id}"))
+        assertEquals(listOf(photos[1].id), sharedIds("media", "&limit=1"))
+        assertEquals(listOf(link.id), sharedIds("links"))
+        assertEquals(listOf(shared.id), sharedIds("songs"))
+        assertEquals(listOf(voice.id), sharedIds("voice"))
+        assertEquals(HttpStatusCode.BadRequest, client.get("/conversations/${group.id}/shared?kind=files") { bearerAuth(bob.sessionToken) }.status)
+        assertEquals(HttpStatusCode.NotFound, client.get("/conversations/${group.id}/shared?kind=media") { bearerAuth(carol.sessionToken) }.status)
+
         // Deleting the voice message removes its recording.
         val file = File(File(db).absoluteFile.parentFile, "chat-voice/${group.id}/${voice.id}.m4a")
         assertTrue(file.exists())
